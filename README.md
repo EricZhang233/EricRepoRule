@@ -40,7 +40,7 @@ EricRepoRule/               ← 母法（整个仓库），唯一一份，所有
 | [releasenoteguide.md](./releasenoteguide.md) | 发布说明编写规范，配合守则第 5 条 | 否，规范正文只在本仓库 |
 | [build-flow.md](./build-flow.md) | **按需引入**的编译流规范（编译 / 打包 / 清理） | 否（规则层面）；仓库按需遵守，规则正文只在本仓库 |
 | [devrules.md](./devrules.md) | 个人开发习惯（配置与缓存的存放位置等），参考性内容 | 否，仅存在于本仓库 |
-| [github-workflows.md](./github-workflows.md) | `post_release.yml` 与 `promote_prerelease.yml` 的通配模板与要点说明 | 否（规则层面）；**按需**取用——只有确实需要该发布自动化的仓库才把 YAML 落到自己的 `.github/workflows/`（Actions 要求工作流文件必须在仓库内） |
+| [github-workflows.md](./github-workflows.md) | 标签构建、上传附件、发布说明和预发布转正的约定 | 按需引入 |
 | README.md | 本文件：用法与维护说明 | 否，仅存在于本仓库 |
 
 其它仓库里会出现的东西只有两类：**指向本仓库的指针**，以及**按需取用的工作流文件**。规则文本一概不复制，工作流也不无脑下发。
@@ -59,13 +59,7 @@ EricRepoRule/               ← 母法（整个仓库），唯一一份，所有
 
 ## 按需取用：发布工作流
 
-`github-workflows.md` 里的两个工作流**不是每个仓库都要**，只在仓库确实需要对应的发布自动化时才引入。
-
-1. **只取需要的那一个**：把工作流放到目标仓库 `.github/workflows/` 下。
-   - `promote_prerelease.yml`：预发布到期自动转正，与项目名无关，可直接使用。
-   - `post_release.yml`：发布后上传资产并清理 `output/`，需把 `<项目名>` 替换为目标仓库名（`name` 一处、zip 路径两处）。
-   - 分支名无需处理：模板取仓库默认分支，主分支叫 `master` 还是 `main` 都不用改。
-2. **仓库权限**：引入了工作流之后再开 Settings → Actions → General 允许读写仓库内容（对应 `contents: write`），否则清理步骤无法推送。
+需要自动发布的仓库可参照 [GitHub 自动构建和发布](./github-workflows.md)，将工作流放在 `.github/workflows/`。按项目调整版本来源、构建命令和预期附件。发布从标签构建，首行发布说明作为 Release 标题，第二行起作为正文。
 
 ## 按需引入：编译流
 
