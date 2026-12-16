@@ -61,3 +61,7 @@ Cli层 仅负责控制台 I/O（参数解析、输出格式化、颜色）。
 调用 PowerShell 时必须明确使用 pwsh.exe，不得依赖当前环境的默认 PowerShell 解释器。
 若任务明确要求 Windows PowerShell 5.1，或目标模块/系统组件明确仅支持 Windows PowerShell 5.1，则允许例外调用 powershell.exe，但必须明确说明原因。
 若当前环境不存在Pwsh(.Net / PowerShell 7+)，则显式提示并协助用户安装全局安装。
+
+### 12. 默认接入 ESI
+
+自有 Windows 应用默认接入 EricSoftInstaller（ESI），使用项目的 ESI 安装配置生成正式发布的 Setup。项目启用自动发布时，工作流使用同一份安装配置构建并上传 Setup。 [编译、打包与清理规范](./build-flow.md)

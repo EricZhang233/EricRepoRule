@@ -13,7 +13,7 @@ EricRepoRule/               ← 母法（整个仓库），唯一一份，所有
 <任意仓库>/agents.md         ← 第 1 行指向本仓库，其余为本仓库私有规范
 ```
 
-- **母法**：本仓库整体，包含 [agents.md](./agents.md)（通用永久守则第 1–9 条）、[releasenoteguide.md](./releasenoteguide.md)（发布说明规范）、[build-flow.md](./build-flow.md)（按需引入的编译流规范）、[github-workflows.md](./github-workflows.md)（工作流模板与要点）等。修订只在本仓库进行，改完全部仓库立即生效，无需同步。
+- **母法**：本仓库整体，包含 [agents.md](./agents.md)（通用永久守则）、[releasenoteguide.md](./releasenoteguide.md)（发布说明规范）、[build-flow.md](./build-flow.md)（按需引入的编译流规范）、[github-workflows.md](./github-workflows.md)（工作流模板与要点）等。修订只在本仓库进行，改完全部仓库立即生效，无需同步。
 - **按需规范**：[build-flow.md](./build-flow.md) 收录的规范是**按需引入**的，仓库需要时才遵守，不强制全员。
 - **私有规范**：各仓库根目录 `agents.md` 中指针之后的区域，只写该仓库特有的补充。
 - 各仓库中私有的规范均需以本仓库所有规范为母法，然后再在各仓库私有规则文件下写私有规范。
@@ -36,7 +36,7 @@ EricRepoRule/               ← 母法（整个仓库），唯一一份，所有
 
 | 文件 | 用途 | 是否进入其它仓库 |
 | --- | --- | --- |
-| [agents.md](./agents.md) | 通用永久守则（第 1–9 条），母法主体 | 否，仅被各仓库 `agent.md` 的首行指针引用 |
+| [agents.md](./agents.md) | 通用永久守则，母法主体 | 否，仅被各仓库 `agent.md` 的首行指针引用 |
 | [releasenoteguide.md](./releasenoteguide.md) | 发布说明编写规范，配合守则第 5 条 | 否，规范正文只在本仓库 |
 | [build-flow.md](./build-flow.md) | **按需引入**的编译流规范（编译 / 打包 / 清理） | 否（规则层面）；仓库按需遵守，规则正文只在本仓库 |
 | [devrules.md](./devrules.md) | 个人开发习惯（配置与缓存的存放位置等），参考性内容 | 否，仅存在于本仓库 |
@@ -63,7 +63,7 @@ EricRepoRule/               ← 母法（整个仓库），唯一一份，所有
 
 ## 按需引入：编译流
 
-[build-flow.md](./build-flow.md) 里的编译流规范同样是按需引入：仓库想让 Release 构建自动产出 `output/<项目名>_<版本>.zip`、并在打包与 `clean` 后不留中间产物，才照它改造自己的工程文件；不采用该流程的仓库不受影响。
+采用编译流的 Windows 应用从版本标签构建 Release 载荷，再由 EricSoftInstaller 生成 Setup。项目明确提供便携版时，可从同一份载荷附加便携 ZIP。发布产物由工作流上传到对应的 Release。 [编译、打包与清理规范](./build-flow.md)
 
 ## 维护约定
 

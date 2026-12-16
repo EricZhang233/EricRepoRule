@@ -2,63 +2,36 @@
 
 按需引入的编译、打包与清理规范：不是所有仓库都要遵守，新项目按需取用。
 
-全员无条件适用的规则在母法 [agent.md](./agent.md)。
+通用永久守则见母法 [agents.md](./agents.md)。
 
 ---
 
 ## 目标
 
-采用本流程的仓库，在 **Release 构建**时自动产出与发布工作流对接的发布包：
+采用本流程的 Windows 应用从 Release 构建得到可部署的载荷，再使用 EricSoftInstaller（ESI）生成 `<项目名>_Setup_<版本>.exe`。项目明确提供便携版时，可从同一份载荷生成 `<项目名>_<版本>.zip`。
 
-```text
-output/<项目名>_<版本>.zip
-```
+## 编译与打包
 
-这个路径与命名是硬约定——`.github/workflows/post_release.yml` 正是按它查找并上传的。
-
-## 四条不可变的约定
-
-1. **版本号只有一个来源**：仓库根目录的一个版本文件是唯一真值，构建期自动解析，其它任何地方不得重复写版本号。
+1. **版本号使用唯一来源**。构建期读取项目根目录的版本文件，应用载荷、Setup 文件名和发布标签使用同一版本。
    - .NET 项目：`Version.cs` 里 `Version = "X.Y.Z"`
    - CMake / C++ 项目：`Version.h` 里 `VERSION_STRING "X.Y.Z"` 与产品名
-2. **产物固定为 `output/<项目名>_<版本>.zip`**，其中 `<版本>` 与版本文件一致，**不带 `v` 前缀**。
-3. **只在 Release 配置打包**：Debug 构建不产出发布包，避免误把调试产物发出去。
-4. **中间产物不在仓库留存**：构建与 `clean` 都要物理删除 `bin`、`obj`、暂存目录；唯一保留的是 `output/` 里的发布包（它是发布流程的输入）。
+2. **发行包使用 Release 配置**。Debug 构建用于本地开发与验证。
+3. **安装包使用项目的 ESI 配置构建**。打包入口将已校验的应用目录或 ZIP 交给 ESI 生成 Setup。标签使用小写 `v` 前缀，产物文件名中的版本号不带 `v`。
+4. **发布产物取自本次构建**。工作流将安装包及该项目配置的其他发行附件保存为 Artifact，再从该 Artifact 上传文件。
 
 ## 参考实现一：EricGameLauncher（.NET / MSBuild）
 
-- **版本源**：`Version.cs`
-- **版本解析**：`.csproj` 在求值阶段读取 `Version.cs` 并用正则提取，得到 `$(ExtractedVersion)`；再由 `SyncVersion` 目标写入 `AssemblyVersion` / `FileVersion`。
-- **打包目标**：构建后触发，仅 Release 生效。
-
-```xml
-<Target Name="ZipReleaseBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
-  <MakeDir Directories="output" />
-  <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="output\EricGameLauncher_$(ExtractedVersion).zip" Overwrite="true" />
-</Target>
-```
-
-替换 `<项目名>` 即可复用到其它 .NET 仓库。
-
-- **配套约定**：
-  - 子组件由主工程统一驱动，不需要分别手工构建：CLI 项目构建后复制进输出目录；影子更新组件走 payload 机制嵌入主程序（见「payload 机制」）。
-  - 打包之后与 `clean` 之时都要清理中间产物，见下面的「clean 操作」。
+- `Version.cs` 提供版本。主工程编译应用和 CLI，并将更新组件嵌入主程序。
+- Release 构建先生成便携 ZIP，再将该 ZIP 交给仓库内的 ESI 构建 Setup。两个附件由同一次构建产生。 [EGL 构建说明](https://github.com/EricZhang233/EricGameLauncher/blob/master/.github/BUILDING.md)
 
 ## 参考实现二：VolumeMixerExtender（CMake）
 
-- **版本源**：`Version.h`
-- **版本解析**：`CMakeLists.txt` 正则解析出版本与产品名，生成版本资源脚本，并定义：
-  - `<PACKAGE_NAME> = <PRODUCT_NAME>_<VERSION>`
-  - `<PACKAGE_DIR> = <源目录>/output`
-- **打包脚本**：`cmake/Package.cmake`，逻辑三步：
-  1. **非 Release 直接 `return()`**，不产出发布包；
-  2. 把可执行文件暂存到 `output/<PACKAGE_NAME>/`，用 `cmake -E tar cf <PACKAGE_NAME>.zip --format=zip` 打包；
-  3. 删除暂存目录，只留 zip。
-- **触发方式**：既挂 `add_custom_command(TARGET <主目标> POST_BUILD ...)` 自动执行，也提供显式 `package` 目标供手动重打。
+- `Version.h` 提供版本。CMake 的 `vmex_setup_payload` 目标将 Release 载荷汇集到暂存目录。
+- 发布脚本校验载荷及其依赖，再调用锁定版本的 ESI 构建单个 Setup。 [VME 打包脚本](https://github.com/EricZhang233/VolumeMixerExtender/blob/master/.github/scripts/build-release.ps1)
 
 ## payload 机制：构建期嵌入内部组件
 
-需要随程序分发、但不该出现在发布目录里的内部组件（更新器、注入器等），统一在**构建期嵌入主程序**，运行时再释放到临时目录执行。发布目录因此保持干净，组件也无法被外部替换或篡改。
+随程序分发且无需单独交付的更新器等内部组件，在构建期嵌入应用，运行时按需释放到项目临时目录。
 
 两种实现路线：
 
@@ -92,14 +65,13 @@ output/<项目名>_<版本>.zip
 
 ### VMEX：RCDATA 直接嵌入
 
-`cmake/GeneratePayloadRc.cmake` 生成资源脚本，把子可执行文件按**构建产物路径**写进 `RCDATA`：
+`CMakeLists.txt` 通过生成的资源脚本，把独立更新器的构建产物写进 `RCDATA`：
 
 ```rc
-VMEX_PAYLOAD_ID_LAUNCHER RCDATA "<launcher 产物路径>"
-VMEX_PAYLOAD_ID_TAP RCDATA "<tap 产物路径>"
+200 RCDATA "<vmex_updater.exe 产物路径>"
 ```
 
-`CMakeLists.txt` 用 `add_custom_command(OUTPUT ... DEPENDS $<TARGET_FILE:vmex_launcher> $<TARGET_FILE:vmex_tap>)` 保证先生成子目标，再把该 `.rc` 作为源文件编进主程序。不产生暂存目录，因此也不需要对应的清理。
+CMake 将更新器声明为 Core 的构建依赖，并把资源编进 Core。
 
 ### 通用要求
 
@@ -107,57 +79,25 @@ VMEX_PAYLOAD_ID_TAP RCDATA "<tap 产物路径>"
 - 嵌入步骤必须早于资源收集阶段，且对子目标声明明确依赖。
 - 若走了暂存目录路线，暂存目录用完即删，不留仓库。
 
-## clean 操作
+## 清理
 
-打包流的另一半是清理：构建过程不允许把中间产物留在仓库里。三个时机，互不替代：
-
-| 时机 | 目标（EGL） | 目的 |
-| --- | --- | --- |
-| 每次构建后（任何配置） | `PostBuildCleanupPayload` | 擦掉 payload 暂存区——组件此刻已嵌入主程序集，该目录已是垃圾 |
-| Release 打包后 | `ReleasePostCleanPayload` | 让仓库回到「只有源码 + `output/` 里的 zip」 |
-| 执行 `clean` 时 | `CleanAllPayload` | 在标准 clean 之外再物理删除，避免 `dotnet clean` 留下残渣 |
-
-删哪些目录由工程自己维护，本规范不逐一罗列——**新增子组件时记得把它补进清单**，否则它的 `bin`/`obj` 会一直留在仓库里。
-
-```xml
-<Target Name="PostBuildCleanupPayload" AfterTargets="Build">
-  <RemoveDir Directories="payload" />
-</Target>
-```
-
-`ReleasePostCleanPayload` 与 `CleanAllPayload` 形式与此相同，只是清单更长（主工程与全部子组件的 `bin`/`obj`，再加 `payload`）；两者清单一致，区别只在触发时机（打包之后 vs `Clean` 之后）。
-
-要点：
-
-- 三个目标一律用 `RemoveDir` **物理删除**，不再依赖各自的标准清理机制，确保任何残渣都被抹掉。
-- `PostBuildCleanupPayload` 不设配置条件，Debug 与 Release 都执行；后两个只在 Release 生效（只有 Release 会打包）。
-- **`output/` 故意不被忽略**：它是发布流程的输入（需提交到主分支供 `post_release.yml` 上传），所以 `.gitignore` 不忽略它；但要把它排除在源码扫描之外（EGL 用 `<DefaultItemExcludes>` 加入 `output\**`）。
-
-CMake 侧的对应做法：
-
-- VMEX 没有自定义 clean 目标，依赖 CMake 标准 clean，`bin/`、`obj/`、`build/` 交由 `.gitignore` 忽略。
-- 打包脚本自己收尾：`Package.cmake` 在 zip 生成后 `file(REMOVE_RECURSE ...)` 删除暂存目录 `output/<PACKAGE_NAME>/`，仓库里只留 `output/` 下的 zip。
+- 打包的载荷暂存和验证文件放在系统临时目录，使用完即清理。构建输出和缓存排除在版本控制和源码扫描之外。
+- `clean` 清理工程及子组件的中间产物。新增子组件时，将其输出纳入对应的清理流程。
+- 本地构建的 Setup 和便携 ZIP 保存在指定的产物目录供验证。云端发布的附件由对应的 GitHub Actions 运行保存和上传。
 
 ## 与发布工作流衔接
 
-采用本流程的仓库，发版顺序为：
-
-1. 更新版本文件里的版本号。
-2. 按母法 `releasenoteguide.md` 的规范更新 `.releasenote.md`。
-3. 执行 Release 构建，得到 `output/<项目名>_<版本>.zip`。
-4. 把该 zip 提交到主分支。
-5. 打 `v<版本>` tag 并发布 Release；若该仓库取用了 `post_release.yml`，它会自动把 zip 上传为 Release 资产，并把 `output/` 从主分支清除。
-
-**关键点**：tag 中的版本号必须与 zip 文件名中的版本号完全一致，否则工作流找不到文件而失败。
+1. 更新项目版本，并按 [Release Note 编写规范](./releasenoteguide.md) 更新 `.releasenote.md`。
+2. 在对应源码提交上使用 `v<版本>` 标签并发布 Release。
+3. 工作流检出标签，构建并校验 Setup 及配置的其他附件，再上传文件和更新发布说明。具体触发条件和失败处理见 [GitHub 自动构建和发布](./github-workflows.md)。
 
 ## 通用检查清单
 
 - [ ] 版本号只有一个来源文件，构建期自动解析，无重复书写
-- [ ] Release 构建产出 `output/<项目名>_<版本>.zip`
+- [ ] Release 构建通过 ESI 生成 `<项目名>_Setup_<版本>.exe`
 - [ ] Debug 构建不产出发布包
-- [ ] 打包逻辑写在工程文件内（`.csproj` / `CMakeLists.txt`），不依赖手工压缩
+- [ ] 本地打包和发布工作流复用项目的 ESI 配置
 - [ ] 需随程序分发的内部组件在构建期嵌入主程序，不散落在发布目录
 - [ ] 嵌入步骤早于资源收集阶段，且对子目标声明依赖
-- [ ] 构建后与 `clean` 时都物理删除中间目录（`bin`、`obj`、`payload`、打包暂存目录等）
-- [ ] `output/` 不被 `.gitignore` 忽略（发布流程的输入），但被排除在源码扫描外
-- [ ] 若接入 `post_release.yml`：zip 的 `<项目名>` 前缀与工作流中的一致
+- [ ] 打包结束后清理暂存目录，构建产物排除在版本控制和源码扫描之外
+- [ ] 发布附件与标签版本一致，取自同一次构建
