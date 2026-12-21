@@ -65,3 +65,7 @@ Cli层 仅负责控制台 I/O（参数解析、输出格式化、颜色）。
 ### 12. 默认接入 ESI
 
 自有 Windows 应用默认接入 EricSoftInstaller（ESI），使用项目的 ESI 安装配置生成正式发布的 Setup。项目启用自动发布时，工作流使用同一份安装配置构建并上传 Setup。 [编译、打包与清理规范](./build-flow.md)
+
+### 13. Commit 规范
+
+Commit时，写详细的Summary和Description。
