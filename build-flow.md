@@ -17,12 +17,14 @@
    - CMake / C++ 项目：`Version.h` 里 `VERSION_STRING "X.Y.Z"` 与产品名
 2. **发行包使用 Release 配置**。Debug 构建用于本地开发与验证。
 3. **安装包使用项目的 ESI 配置构建**。打包入口将已校验的应用目录或 ZIP 交给 ESI 生成 Setup。标签使用小写 `v` 前缀，产物文件名中的版本号不带 `v`。
+   - ESI 是打包依赖。应用仓库仅维护自己的配置、资源、扩展页面和构建代码。将 [bootstrap.ps1](https://raw.githubusercontent.com/EricZhang233/EricSoftInstaller/main/bootstrap.ps1) 和 [installer.yaml](https://raw.githubusercontent.com/EricZhang233/EricSoftInstaller/main/installer.yaml) 放在 `installer/` 下。由 `esiVersion` 指定版本标签，打包时拉取到独立临时目录。同名标签重新发布后直接使用修复版。
+   - 通过 `-Config` 显式传入应用的 `installer.yaml` 或由它生成的临时副本。上游示例配置不得覆盖应用配置。ESS 单独分发，不嵌入宿主安装包。
 4. **发布产物取自本次构建**。工作流将安装包及该项目配置的其他发行附件保存为 Artifact，再从该 Artifact 上传文件。
 
 ## 参考实现一：EricGameLauncher（.NET / MSBuild）
 
 - `Version.cs` 提供版本。主工程编译应用和 CLI，并将更新组件嵌入主程序。
-- Release 构建先生成便携 ZIP，再将该 ZIP 交给仓库内的 ESI 构建 Setup。两个附件由同一次构建产生。 [EGL 构建说明](https://github.com/EricZhang233/EricGameLauncher/blob/master/.github/BUILDING.md)
+- Release 构建先生成便携 ZIP，再交给构建时拉取的 ESI 生成 Setup。两个附件由同一次构建产生。 [EGL 构建说明](https://github.com/EricZhang233/EricGameLauncher/blob/master/.github/BUILDING.md)
 
 ## 参考实现二：VolumeMixerExtender（CMake）
 
